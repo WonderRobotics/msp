@@ -201,6 +201,7 @@ enum class ID : uint16_t {
     MSP_DEBUGMSG                       = 253,  // out message
     MSP_DEBUG                          = 254,  // out message
     MSP_V2_FRAME                       = 255,  // MSPv2 over MSPv1
+    MSP_VISION_TRACKER_DATA            = 400,  // custom osd support
 
     MSP2_COMMON_TZ               = 0x1001,  // out message, TZ offset
     MSP2_COMMON_SET_TZ           = 0x1002,  // in message, sets the TZ offset
@@ -217,7 +218,8 @@ enum class ID : uint16_t {
     MSP2_INAV_SET_BATTERY_CONFIG = 0x2006,
     MSP2_INAV_RATE_PROFILE       = 0x2007,
     MSP2_INAV_SET_RATE_PROFILE   = 0x2008,
-    MSP2_INAV_AIR_SPEED          = 0x2009
+    MSP2_INAV_AIR_SPEED          = 0x2009,
+    MSP2_SET_TEXT                = 0x3007
 };
 
 enum class ArmingFlags : uint32_t {
@@ -5547,6 +5549,49 @@ struct InavAirSpeed : public InavMiscSettings, public Message {
 
     virtual bool decode(const ByteVector& data) override {
         return data.unpack(speed);
+    }
+};
+
+struct VisionTracker : public Message {
+    VisionTracker(FirmwareVariant v) : Message(v) {}
+    virtual ID id() const override { return ID::MSP_VISION_TRACKER_DATA; };
+
+    // Data members
+    uint8_t x;
+    uint8_t y;
+    uint8_t w;
+    uint8_t h;
+    uint8_t is_tracking;
+
+    virtual ByteVectorUptr encode() const override {
+        ByteVectorUptr data = std::make_unique<ByteVector>();
+        bool rc             = true;
+        rc &= data->pack(x);
+        rc &= data->pack(y);
+        rc &= data->pack(w);
+        rc &= data->pack(h);
+        rc &= data->pack(is_tracking);
+        if(!rc) data.reset();
+        return data;
+    }
+};
+
+// MSP2_SET_TEXT             = 0x3007
+struct SetText : public Message {
+    SetText(FirmwareVariant v) : Message(v) {}
+    virtual ID id() const override { return ID::MSP2_SET_TEXT; }
+
+    Value<uint8_t> text_type;  // 0 for Craft Name, 1 for Pilot Name, etc.
+    Value<std::string> str;
+
+    virtual ByteVectorUptr encode() const override {
+        ByteVectorUptr data = std::make_unique<ByteVector>();
+        bool rc             = true;
+        rc &= data->pack(text_type);
+        rc &= data->pack(str);
+
+        if(!rc) data.reset();
+        return data;
     }
 };
 
