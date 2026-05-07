@@ -212,6 +212,10 @@ public:
         return client_.sendMessage(message, timeout);
     }
 
+    bool sendMessageNoWait(msp::Message &message) {
+        return client_.sendMessageNoWait(message);
+    }
+
     /**
      * @brief Queries the flight controller for Box (flight mode) information
      */

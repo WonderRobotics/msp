@@ -201,7 +201,7 @@ enum class ID : uint16_t {
     MSP_DEBUGMSG                       = 253,  // out message
     MSP_DEBUG                          = 254,  // out message
     MSP_V2_FRAME                       = 255,  // MSPv2 over MSPv1
-    MSP_VISION_TRACKER_DATA            = 400,  // custom osd support
+    MSP_VISION_TRACKER_DATA            = 243,  // custom osd support
 
     MSP2_COMMON_TZ               = 0x1001,  // out message, TZ offset
     MSP2_COMMON_SET_TZ           = 0x1002,  // in message, sets the TZ offset
@@ -5573,6 +5573,14 @@ struct VisionTracker : public Message {
         rc &= data->pack(is_tracking);
         if(!rc) data.reset();
         return data;
+    }
+
+    virtual std::ostream& print(std::ostream& s) const override {
+        s << "VisionTracker x " << std::to_string(x) << ", y "
+          << std::to_string(y) << ", w " << std::to_string(w) << ", h "
+          << std::to_string(h) << ", is_tracking "
+          << std::to_string(is_tracking) << std::endl;
+        return s;
     }
 };
 
