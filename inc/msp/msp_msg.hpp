@@ -187,6 +187,7 @@ enum class ID : uint16_t {
     MSP_SET_MOTOR_CONFIG               = 222,  // out message
     MSP_SET_GPS_CONFIG                 = 223,  // out message
     MSP_SET_COMPASS_CONFIG             = 224,  // out message
+    MSP_GOTO_OSD_DATA                  = 237,  // custom osd support
     MSP_SET_ACC_TRIM                   = 239,  // in message
     MSP_ACC_TRIM                       = 240,  // out message
     MSP_SERVO_MIX_RULES                = 241,  // out message
@@ -5580,6 +5581,45 @@ struct VisionTracker : public Message {
           << std::to_string(y) << ", w " << std::to_string(w) << ", h "
           << std::to_string(h) << ", is_tracking "
           << std::to_string(is_tracking) << std::endl;
+        return s;
+    }
+};
+
+struct GotoOSD : public Message {
+    GotoOSD(FirmwareVariant v) : Message(v) {}
+    virtual ID id() const override { return ID::MSP_GOTO_OSD_DATA; };
+
+    // Data members
+    uint8_t target_col;
+    uint8_t target_row;
+    uint16_t target_range;
+    int16_t target_azimuth_d;
+    uint8_t current_col;
+    uint8_t current_row;
+    uint16_t current_range;
+    int16_t current_azimuth_d;
+
+    virtual ByteVectorUptr encode() const override {
+        ByteVectorUptr data = std::make_unique<ByteVector>();
+        bool rc             = true;
+        rc &= data->pack(target_col);
+        rc &= data->pack(target_row);
+        rc &= data->pack(target_range);
+        rc &= data->pack(target_azimuth_d);
+        rc &= data->pack(current_col);
+        rc &= data->pack(current_row);
+        rc &= data->pack(current_range);
+        rc &= data->pack(current_azimuth_d);
+        if(!rc) data.reset();
+        return data;
+    }
+
+    virtual std::ostream& print(std::ostream& s) const override {
+        s << "GotoOSD target_range" << std::to_string(target_range)
+          << ", target_azimuth_d " << std::to_string(target_azimuth_d)
+          << ", target_col " << std::to_string(target_col) << ", target_row " << std::to_string(target_row)
+          << ", current_col " << std::to_string(current_col) << ", current_row " << std::to_string(current_row)
+          << std::endl;
         return s;
     }
 };
