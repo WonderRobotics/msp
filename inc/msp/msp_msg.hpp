@@ -2985,8 +2985,8 @@ struct RawGPS : public Message {
 
     Value<uint8_t> fix;
     Value<uint8_t> numSat;
-    Value<float> lat;
-    Value<float> lon;
+    Value<int32_t> lat;
+    Value<int32_t> lon;
     Value<float> altitude;
     Value<float> ground_speed;
     Value<float> ground_course;
@@ -2998,8 +2998,8 @@ struct RawGPS : public Message {
         hdop_set = false;
         rc &= data.unpack(fix);
         rc &= data.unpack(numSat);
-        rc &= data.unpack<int32_t>(lat, 1e7);
-        rc &= data.unpack<int32_t>(lon, 1e7);
+        rc &= data.unpack(lat);
+        rc &= data.unpack(lon);
         rc &= data.unpack<int16_t>(altitude);
         rc &= data.unpack<uint16_t>(ground_speed, 100);
         rc &= data.unpack<uint16_t>(ground_course, 10);
@@ -5617,9 +5617,10 @@ struct GotoOSD : public Message {
     virtual std::ostream& print(std::ostream& s) const override {
         s << "GotoOSD target_range" << std::to_string(target_range)
           << ", target_azimuth_d " << std::to_string(target_azimuth_d)
-          << ", target_col " << std::to_string(target_col) << ", target_row " << std::to_string(target_row)
-          << ", current_col " << std::to_string(current_col) << ", current_row " << std::to_string(current_row)
-          << std::endl;
+          << ", target_col " << std::to_string(target_col) << ", target_row "
+          << std::to_string(target_row) << ", current_col "
+          << std::to_string(current_col) << ", current_row "
+          << std::to_string(current_row) << std::endl;
         return s;
     }
 };
