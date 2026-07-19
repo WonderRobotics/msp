@@ -304,45 +304,63 @@ void Client::processOneMessage(const asio::error_code& ec,
         return;
     }
 
-    // ignore and remove header bytes
+    // Consume and validate the start-of-frame marker. messageReady() only
+    // reports a *complete* frame when the buffer actually starts with "$M" or
+    // "$X"; any other completed match is leading noise from a previous
+    // desynchronisation. In that case we drop a single byte here and let the
+    // next async_read_until re-scan, so we resynchronise on the next real
+    // frame instead of misinterpreting garbage as a header (which used to
+    // consume a bogus length and desynchronise the stream, spamming
+    // "marker not recognised" until the offset randomly realigned).
     const uint8_t msg_marker = extractChar();
-    if(msg_marker != '$')
-        std::cerr << "Message marker " << size_t(msg_marker)
-                  << " is not recognised!" << std::endl;
+    if(msg_marker == '$') {
+        // message version
+        int ver                  = 0;
+        const uint8_t ver_marker = extractChar();
+        if(ver_marker == 'M') ver = 1;
+        if(ver_marker == 'X') ver = 2;
 
-    // message version
-    int ver                  = 0;
-    const uint8_t ver_marker = extractChar();
-    if(ver_marker == 'M') ver = 1;
-    if(ver_marker == 'X') ver = 2;
-    if(ver == 0) {
-        std::cerr << "Version marker " << size_t(ver_marker)
-                  << " is not recognised!" << std::endl;
-    }
+        if(ver != 0) {
+            // Guaranteed by messageReady(): if the buffer starts with "$M"/
+            // "$X" then a full frame is buffered, so the payload extraction
+            // below never underruns the buffer.
+            ReceivedMessage recv_msg;
+            if(ver == 2)
+                recv_msg = processOneMessageV2();
+            else
+                recv_msg = processOneMessageV1();
 
-    ReceivedMessage recv_msg;
-    if(ver == 2)
-        recv_msg = processOneMessageV2();
-    else
-        recv_msg = processOneMessageV1();
+            {
+                std::lock_guard<std::mutex> lock2(cv_response_mtx);
+                std::lock_guard<std::mutex> lock(mutex_response);
+                request_received.reset(new ReceivedMessage(recv_msg));
+            }
+            // notify waiting request methods
+            cv_response.notify_all();
 
-    {
-        std::lock_guard<std::mutex> lock2(cv_response_mtx);
-        std::lock_guard<std::mutex> lock(mutex_response);
-        request_received.reset(new ReceivedMessage(recv_msg));
-    }
-    // notify waiting request methods
-    cv_response.notify_all();
-
-    // check subscriptions
-    {
-        std::lock_guard<std::mutex> lock(mutex_subscriptions);
-        std::lock_guard<std::mutex> lock2(mutex_response);
-        if(request_received->status == OK &&
-           subscriptions.count(ID(request_received->id))) {
-            subscriptions.at(ID(request_received->id))
-                ->decode(request_received->payload);
+            // check subscriptions
+            {
+                std::lock_guard<std::mutex> lock(mutex_subscriptions);
+                std::lock_guard<std::mutex> lock2(mutex_response);
+                if(request_received->status == OK &&
+                   subscriptions.count(ID(request_received->id))) {
+                    subscriptions.at(ID(request_received->id))
+                        ->decode(request_received->payload);
+                }
+            }
         }
+        else if(log_level_ >= WARNING) {
+            // '$' not followed by a version marker: drop it and resync
+            std::cerr << "Version marker " << size_t(ver_marker)
+                      << " is not recognised; resynchronising" << std::endl;
+        }
+    }
+    else if(log_level_ >= INFO) {
+        // leading noise byte dropped while resynchronising on the next frame
+        std::cerr << "Message marker " << size_t(msg_marker)
+                  << " is not recognised, skipping unexpected byte while "
+                     "resynchronising"
+                  << std::endl;
     }
 
     asio::async_read_until(port,
@@ -377,8 +395,8 @@ std::pair<iterator, bool> Client::messageReady(iterator begin,
         if(payload_size == 0xFF) {
             if(available < 8) return std::make_pair(begin, false);
 
-            payload_size = *(i + 5);
-            payload_size += static_cast<uint16_t>(*(i + 6)) << 8;
+            payload_size = uint8_t(*(i + 5));
+            payload_size += static_cast<uint16_t>(uint8_t(*(i + 6))) << 8;
             extra_idx = 2;
             if(log_level_ >= DEBUG)
                 std::cout << "received jumbo message with payload_size "
@@ -397,7 +415,7 @@ std::pair<iterator, bool> Client::messageReady(iterator begin,
         if(available < 9) return std::make_pair(begin, false);
 
         const uint16_t payload_size =
-            uint8_t(*(i + 6)) | uint8_t(*(i + 7) << 8);
+            uint16_t(uint8_t(*(i + 6))) | uint16_t(uint8_t(*(i + 7)) << 8);
 
         // incomplete xfer
         if(available < size_t(8 + payload_size + 1))
