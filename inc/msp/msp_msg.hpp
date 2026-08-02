@@ -187,6 +187,7 @@ enum class ID : uint16_t {
     MSP_SET_MOTOR_CONFIG               = 222,  // out message
     MSP_SET_GPS_CONFIG                 = 223,  // out message
     MSP_SET_COMPASS_CONFIG             = 224,  // out message
+    MSP_OPTIPILOT_STATUS_OSD           = 236,  // custom osd status support
     MSP_GOTO_OSD_DATA                  = 237,  // custom osd support
     MSP_SET_ACC_TRIM                   = 239,  // in message
     MSP_ACC_TRIM                       = 240,  // out message
@@ -5621,6 +5622,33 @@ struct GotoOSD : public Message {
           << std::to_string(target_row) << ", current_col "
           << std::to_string(current_col) << ", current_row "
           << std::to_string(current_row) << std::endl;
+        return s;
+    }
+};
+
+struct StatusOSD : public Message {
+    StatusOSD(FirmwareVariant v) : Message(v) {}
+    virtual ID id() const override { return ID::MSP_OPTIPILOT_STATUS_OSD; };
+
+    // Data members
+    uint8_t col;
+    uint8_t row;
+    std::string status;
+
+    virtual ByteVectorUptr encode() const override {
+        ByteVectorUptr data = std::make_unique<ByteVector>();
+        bool rc             = true;
+        rc &= data->pack(col);
+        rc &= data->pack(row);
+        rc &= data->pack(status);
+        if(!rc) data.reset();
+        return data;
+    }
+
+    virtual std::ostream& print(std::ostream& s) const override {
+        s << "StatusOSD col " << std::to_string(col) << ", row "
+          << std::to_string(row) << ", status "
+          << status << std::endl;
         return s;
     }
 };
