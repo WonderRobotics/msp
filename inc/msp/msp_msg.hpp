@@ -5633,15 +5633,17 @@ struct StatusOSD : public Message {
     // Data members
     uint8_t col;
     uint8_t row;
+    int16_t target_altitude_integer_part;
+    uint8_t target_altitude_first_decimal;
     std::string status;
-    float target_altitude;
 
     virtual ByteVectorUptr encode() const override {
         ByteVectorUptr data = std::make_unique<ByteVector>();
         bool rc             = true;
         rc &= data->pack(col);
         rc &= data->pack(row);
-        rc &= data->pack(target_altitude);
+        rc &= data->pack(target_altitude_integer_part);
+        rc &= data->pack(target_altitude_first_decimal);
         rc &= data->pack(status);
         if(!rc) data.reset();
         return data;
@@ -5650,7 +5652,7 @@ struct StatusOSD : public Message {
     virtual std::ostream& print(std::ostream& s) const override {
         s << "StatusOSD col " << std::to_string(col) << ", row "
           << std::to_string(row) << ", status "
-          << status << ", target_altitude = " << target_altitude << std::endl;
+          << status << std::endl;
         return s;
     }
 };
