@@ -5599,6 +5599,10 @@ struct GotoOSD : public Message {
     uint8_t current_row;
     uint16_t current_range;
     int16_t current_azimuth_d;
+    uint8_t relative_col;
+    uint8_t relative_row;
+    uint16_t relative_range;
+    int16_t relative_azimuth_d;
 
     virtual ByteVectorUptr encode() const override {
         ByteVectorUptr data = std::make_unique<ByteVector>();
@@ -5611,6 +5615,10 @@ struct GotoOSD : public Message {
         rc &= data->pack(current_row);
         rc &= data->pack(current_range);
         rc &= data->pack(current_azimuth_d);
+        rc &= data->pack(relative_col);
+        rc &= data->pack(relative_row);
+        rc &= data->pack(relative_range);
+        rc &= data->pack(relative_azimuth_d);
         if(!rc) data.reset();
         return data;
     }
@@ -5621,7 +5629,9 @@ struct GotoOSD : public Message {
           << ", target_col " << std::to_string(target_col) << ", target_row "
           << std::to_string(target_row) << ", current_col "
           << std::to_string(current_col) << ", current_row "
-          << std::to_string(current_row) << std::endl;
+          << std::to_string(current_row) << ", relative_range "
+          << std::to_string(relative_range) << ", relative_azimuth_d "
+          << std::to_string(relative_azimuth_d) << std::endl;
         return s;
     }
 };
